@@ -18,6 +18,7 @@ import { PackingInstruction } from '../types/PackingInstructions';
 import { googleSheetsService } from '../services/googleSheetsService';
 import { webhookService } from '../services/webhookService';
 import { orderProblemsService } from '../services/orderProblemsService';
+import { defaultCustomDesignKeywords, findMissingCustomDesignOrders, MissingDesignOrder } from '../services/customDesignCheckService';
 
 export const useOrderData = () => {
   const [pdfUploaded, setPdfUploaded] = useState(false);
@@ -86,6 +87,13 @@ export const useOrderData = () => {
     message: '',
     isLoading: false
   });
+
+  // Custom design keyword state (shared via app_settings)
+  const [customDesignKeywords, setCustomDesignKeywords] = useState<string[]>(defaultCustomDesignKeywords);
+
+  // Missing custom designs state
+  const [isMissingDesignsPopupOpen, setIsMissingDesignsPopupOpen] = useState(false);
+  const [missingDesignOrders, setMissingDesignOrders] = useState<MissingDesignOrder[]>([]);
 
   // Google Sheets order loading state
   const [isMergeDialogOpen, setIsMergeDialogOpen] = useState(false);
@@ -225,7 +233,14 @@ export const useOrderData = () => {
       try {
         const parsedVoiceSettings = JSON.parse(savedVoiceSettings);
         console.log('🔊 Loaded saved voice settings from localStorage:', parsedVoiceSettings);
-        setVoiceSettings(parsedVoiceSettings);
+        setVoiceSettings({
+          ...defaultVoiceSettings,
+          ...parsedVoiceSettings,
+          fields: {
+            ...defaultVoiceSettings.fields,
+            ...(parsedVoiceSettings.fields || {}),
+          },
+        });
       } catch (e) {
         console.error('Failed to parse saved voice settings, using default:', e);
         setVoiceSettings(defaultVoiceSettings);
@@ -355,6 +370,18 @@ export const useOrderData = () => {
         setCsvImagesFolderInfo(null);
       }
     }
+
+    // Load saved custom design keyword list from app_settings (shared)
+    googleSheetsService.getSettings().then(settings => {
+      if (settings?.custom_design_keywords) {
+        const keywords = settings.custom_design_keywords.split(',').map(k => k.trim()).filter(Boolean);
+        if (keywords.length > 0) {
+          setCustomDesignKeywords(keywords);
+        }
+      }
+    }).catch(error => {
+      console.error('❌ Failed to load custom design keywords:', error);
+    });
 
     // Load saved custom design folder info
     const savedCustomDesignFolderInfo = localStorage.getItem('customDesignFolderInfo');
@@ -671,6 +698,45 @@ export const useOrderData = () => {
       }
     }
   };
+
+  // Save custom design keyword list to app_settings (shared across devices)
+  const saveCustomDesignKeywords = async (keywords: string[]) => {
+    const cleaned = keywords.map(k => k.trim()).filter(Boolean);
+    setCustomDesignKeywords(cleaned.length > 0 ? cleaned : defaultCustomDesignKeywords);
+    try {
+      await googleSheetsService.saveSettings({
+        custom_design_keywords: cleaned.join(','),
+      });
+    } catch (error) {
+      console.error('❌ Failed to save custom design keywords:', error);
+      throw error;
+    }
+  };
+
+  // Check custom orders for missing design files (fast, uses cached folder listing)
+  const checkMissingCustomDesigns = useCallback(async (ordersToCheck: Order[]) => {
+    if (!customDesignFolderHandle || ordersToCheck.length === 0) return;
+
+    try {
+      const missing = await findMissingCustomDesignOrders(ordersToCheck, customDesignFolderHandle, customDesignKeywords);
+      if (missing.length > 0) {
+        setMissingDesignOrders(missing);
+        setIsMissingDesignsPopupOpen(true);
+      } else {
+        setMissingDesignOrders([]);
+        setIsMissingDesignsPopupOpen(false);
+      }
+    } catch (error) {
+      console.error('❌ Error checking for missing custom designs:', error);
+    }
+  }, [customDesignFolderHandle, customDesignKeywords]);
+
+  // Run check in the background after orders load, merge/replace/add, folder or keyword changes
+  useEffect(() => {
+    if (orders.length > 0 && customDesignFolderHandle) {
+      checkMissingCustomDesigns(orders);
+    }
+  }, [orders.length, customDesignFolderHandle, checkMissingCustomDesigns]);
 
   // Custom Design Folder management
   const setCustomDesignFolder = async () => {
@@ -1993,6 +2059,13 @@ export const useOrderData = () => {
     newOrdersCount,
     handleAddNewOrders,
     handleDismissNewOrders,
+    // Missing custom designs
+    isMissingDesignsPopupOpen,
+    missingDesignOrders,
+    handleDismissMissingDesigns: () => setIsMissingDesignsPopupOpen(false),
+    // Custom design keywords
+    customDesignKeywords,
+    saveCustomDesignKeywords,
     // Old order viewing functionality
     isViewingOldOrder,
     oldOrderGroup,

@@ -9,8 +9,10 @@ import { VoiceSettingsComponent } from './VoiceSettings';
 import { StockTrackingTab } from './StockTrackingTab';
 import { PackagingRulesSettings } from './PackagingRulesSettings';
 import { ArchiveSettings } from './ArchiveSettings';
+import { MissingDesignsNotificationPopup } from './MissingDesignsNotificationPopup';
 import { OtherSettings } from './OtherSettings';
 import { ProblemReasonsSettings } from './ProblemReasonsSettings';
+import { MissingDesignOrder } from '../services/customDesignCheckService';
 import { CsvColumnMapping, LocalImagesFolderInfo } from '../types/Csv';
 import { VoiceSettings } from '../types/VoiceSettings';
 import { StockTrackingItem } from '../types/StockTracking';
@@ -52,6 +54,13 @@ interface SettingsModalProps {
   onSaveBoxRules?: (rules: PackagingRule[]) => void;
   customBoxNames?: string[];
   onSaveBoxNames?: (names: string[]) => void;
+  // Missing custom designs
+  isMissingDesignsPopupOpen?: boolean;
+  missingDesignOrders?: MissingDesignOrder[];
+  onDismissMissingDesigns?: () => void;
+  // Custom design keywords
+  customDesignKeywords?: string[];
+  onSaveCustomDesignKeywords?: (keywords: string[]) => Promise<void> | void;
   // Google Sheets order loading
   onLoadOrdersFromGoogleSheets?: (selectedDate: string) => Promise<void>;
   csvImagesFolderHandle?: FileSystemDirectoryHandle | null;
@@ -91,6 +100,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSaveBoxNames = () => {},
   onLoadOrdersFromGoogleSheets,
   csvImagesFolderHandle,
+  isMissingDesignsPopupOpen = false,
+  missingDesignOrders = [],
+  onDismissMissingDesigns = () => {},
+  customDesignKeywords = [],
+  onSaveCustomDesignKeywords,
 }) => {
   const [activeTab, setActiveTab] = useState<'archive' | 'packaging' | 'googlesheets' | 'files' | 'csv' | 'voice' | 'stock' | 'problems' | 'other'>('archive');
   if (!isOpen) return null;
@@ -313,6 +327,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               customDesignFolderHandle={customDesignFolderHandle}
               customDesignFolderInfo={customDesignFolderInfo}
               onSetCustomDesignFolder={onSetCustomDesignFolder || (() => {})}
+              customDesignKeywords={customDesignKeywords}
+              onSaveCustomDesignKeywords={onSaveCustomDesignKeywords}
             />
           )}
         </div>

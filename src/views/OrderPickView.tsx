@@ -93,6 +93,13 @@ export const OrderPickView: React.FC<OrderPickViewProps> = ({ savedOrderPickStat
     newOrdersCount,
     handleAddNewOrders,
     handleDismissNewOrders,
+    // Missing custom designs
+    isMissingDesignsPopupOpen,
+    missingDesignOrders,
+    handleDismissMissingDesigns,
+    // Custom design keywords
+    customDesignKeywords,
+    saveCustomDesignKeywords,
     // CSV Images Folder
     csvImagesFolderInfo,
     setCsvImagesFolder,
@@ -353,6 +360,11 @@ export const OrderPickView: React.FC<OrderPickViewProps> = ({ savedOrderPickStat
         customDesignFolderHandle={customDesignFolderHandle}
         customDesignFolderInfo={customDesignFolderInfo}
         onSetCustomDesignFolder={setCustomDesignFolder}
+        customDesignKeywords={customDesignKeywords}
+        onSaveCustomDesignKeywords={saveCustomDesignKeywords}
+        isMissingDesignsPopupOpen={isMissingDesignsPopupOpen}
+        missingDesignOrders={missingDesignOrders}
+        onDismissMissingDesigns={handleDismissMissingDesigns}
         onLoadOrdersFromGoogleSheets={async (selectedDate: string) => {
           await loadOrdersFromGoogleSheets(selectedDate);
           setIsSettingsOpen(false);

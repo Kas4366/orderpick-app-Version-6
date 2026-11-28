@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, RotateCcw, CheckCircle, Download, Upload, AlertTriangle, FileText, Package, Trash2, RefreshCw, Sheet, Image, FolderOpen } from 'lucide-react';
+import { Settings, Save, RotateCcw, CheckCircle, Download, Upload, AlertTriangle, FileText, Package, Trash2, RefreshCw, Sheet, Image, FolderOpen, Tag, Plus } from 'lucide-react';
+import { defaultCustomDesignKeywords } from '../services/customDesignCheckService';
 import { archiveService } from '../services/archiveService';
 import { packingInstructionService } from '../services/packingInstructionService';
 import { googleSheetsService } from '../services/googleSheetsService';
@@ -11,6 +12,8 @@ interface OtherSettingsProps {
   customDesignFolderHandle: FileSystemDirectoryHandle | null;
   customDesignFolderInfo: { folderName: string; selectedAt: string } | null;
   onSetCustomDesignFolder: () => void;
+  customDesignKeywords?: string[];
+  onSaveCustomDesignKeywords?: (keywords: string[]) => Promise<void> | void;
 }
 
 export const OtherSettings: React.FC<OtherSettingsProps> = ({
@@ -19,10 +22,15 @@ export const OtherSettings: React.FC<OtherSettingsProps> = ({
   customDesignFolderHandle,
   customDesignFolderInfo,
   onSetCustomDesignFolder,
+  customDesignKeywords = defaultCustomDesignKeywords,
+  onSaveCustomDesignKeywords,
 }) => {
   const [settings, setSettings] = useState({
     autoCompleteEnabled: autoCompleteEnabled
   });
+  const [keywords, setKeywords] = useState<string[]>(customDesignKeywords);
+  const [newKeyword, setNewKeyword] = useState('');
+  const [isSavingKeywords, setIsSavingKeywords] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isSyncingInstructions, setIsSyncingInstructions] = useState(false);
@@ -39,6 +47,10 @@ export const OtherSettings: React.FC<OtherSettingsProps> = ({
     loadInstructionsStats();
     loadGoogleSheetsStatus();
   }, [autoCompleteEnabled]);
+
+  useEffect(() => {
+    setKeywords(customDesignKeywords);
+  }, [customDesignKeywords]);
 
   const loadInstructionsStats = async () => {
     try {
@@ -145,6 +157,44 @@ export const OtherSettings: React.FC<OtherSettingsProps> = ({
     onSaveSettings(defaultSettings);
     setMessage({ type: 'success', text: 'Settings reset to defaults!' });
     setTimeout(() => setMessage(null), 3000);
+  };
+
+  const handleAddKeyword = () => {
+    const trimmed = newKeyword.trim();
+    if (!trimmed) return;
+    if (keywords.some(k => k.toLowerCase() === trimmed.toLowerCase())) {
+      setMessage({ type: 'error', text: `"${trimmed}" is already in the list.` });
+      setTimeout(() => setMessage(null), 3000);
+      return;
+    }
+    setKeywords([...keywords, trimmed]);
+    setNewKeyword('');
+  };
+
+  const handleRemoveKeyword = (keyword: string) => {
+    setKeywords(keywords.filter(k => k !== keyword));
+  };
+
+  const handleSaveKeywords = async () => {
+    if (!onSaveCustomDesignKeywords) return;
+    setIsSavingKeywords(true);
+    try {
+      await onSaveCustomDesignKeywords(keywords);
+      setMessage({ type: 'success', text: 'Custom design keywords saved!' });
+      setTimeout(() => setMessage(null), 3000);
+    } catch (error) {
+      setMessage({ type: 'error', text: 'Failed to save keywords. Please try again.' });
+      setTimeout(() => setMessage(null), 3000);
+    } finally {
+      setIsSavingKeywords(false);
+    }
+  };
+
+  const handleResetKeywords = () => {
+    setKeywords(defaultCustomDesignKeywords);
+    if (onSaveCustomDesignKeywords) {
+      onSaveCustomDesignKeywords(defaultCustomDesignKeywords).catch(() => {});
+    }
   };
 
   const handleExportArchive = async () => {
@@ -387,6 +437,81 @@ export const OtherSettings: React.FC<OtherSettingsProps> = ({
             </p>
           </div>
         )}
+      </div>
+
+      {/* Custom Order Detection Keywords */}
+      <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+        <h4 className="text-md font-semibold text-amber-800 mb-3 flex items-center gap-2">
+          <Tag className="h-4 w-4" />
+          Custom Order Detection Keywords
+        </h4>
+        <p className="text-amber-700 text-sm mb-4">
+          Orders whose item title contains any of these words (as a whole word, ignoring capitals) are treated as custom
+          orders. After orders load, the app checks that each custom order has a design file in the selected folder and
+          warns you about any that are missing. Blank titles are treated as non-custom.
+        </p>
+
+        <div className="flex flex-wrap gap-2 mb-4">
+          {keywords.map(keyword => (
+            <span
+              key={keyword}
+              className="inline-flex items-center gap-1 px-3 py-1 bg-white border border-amber-300 rounded-full text-sm text-amber-900"
+            >
+              {keyword}
+              <button
+                onClick={() => handleRemoveKeyword(keyword)}
+                className="text-amber-400 hover:text-red-600 transition-colors"
+                title={`Remove ${keyword}`}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ))}
+          {keywords.length === 0 && (
+            <p className="text-sm text-amber-600 italic">No keywords set — no orders will be flagged as custom.</p>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 mb-3">
+          <input
+            type="text"
+            value={newKeyword}
+            onChange={(e) => setNewKeyword(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleAddKeyword(); }}
+            placeholder="Add a keyword (e.g. Engraved)"
+            className="flex-1 px-3 py-2 border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent bg-white text-sm"
+          />
+          <button
+            onClick={handleAddKeyword}
+            disabled={!newKeyword.trim()}
+            className="flex items-center gap-1 px-3 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm whitespace-nowrap"
+          >
+            <Plus className="h-4 w-4" />
+            Add
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleSaveKeywords}
+            disabled={isSavingKeywords}
+            className="flex items-center gap-2 px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors disabled:opacity-50"
+          >
+            {isSavingKeywords ? (
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            Save Keywords
+          </button>
+          <button
+            onClick={handleResetKeywords}
+            className="flex items-center gap-2 px-4 py-2 border border-amber-300 text-amber-700 rounded-lg hover:bg-amber-100 transition-colors text-sm"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Reset to Defaults
+          </button>
+        </div>
       </div>
 
       {/* Packing Instructions from Google Sheets */}

@@ -261,6 +261,17 @@ export const OrderDisplay: React.FC<OrderDisplayProps> = ({
     
     // Build text to speak based on selected fields
     const textParts: string[] = [];
+    const hasChocolateIncluded = groupedOrderItems.some(item => item.sku.toUpperCase().includes('-Y'));
+
+    if (voiceSettings.chocolateAlertEnabled && hasChocolateIncluded) {
+      textParts.push('This order has Chocolate Included');
+    }
+    if (voiceSettings.mergedOrderAlertEnabled && isMergedOrder) {
+      textParts.push('This is a Merged Order');
+    }
+    if (voiceSettings.multiItemAlertEnabled && isGroupedOrder) {
+      textParts.push('This is a Multi Item Order');
+    }
     
     if (voiceSettings.fields.customerName) {
       textParts.push(`Customer ${order.customerName}`);

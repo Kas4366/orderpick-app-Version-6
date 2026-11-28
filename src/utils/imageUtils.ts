@@ -190,3 +190,44 @@ export async function findCustomDesignImages(
     return [];
   }
 }
+
+/**
+ * Lightweight existence check: does ANY design file exist for this order?
+ * Mirrors findCustomDesignImages slot rules (main, position, quantity) but only
+ * checks names against the cached folder listing — no files are opened.
+ */
+export async function hasCustomDesignFile(
+  customDesignFolderHandle: FileSystemDirectoryHandle,
+  veeqoOrderId: string | number,
+  itemPosition?: number,
+  quantity?: number
+): Promise<boolean> {
+  if (!veeqoOrderId) return false;
+
+  const id = String(veeqoOrderId);
+  const names: string[] = [id, `Amz-${id}`];
+
+  if (itemPosition && itemPosition > 0) {
+    names.push(`${id}-${itemPosition}`, `Amz-${id}-${itemPosition}`);
+  }
+
+  if (!itemPosition && quantity && quantity > 1) {
+    for (let q = 1; q <= quantity; q++) {
+      names.push(`${id}-${q}`, `Amz-${id}-${q}`);
+    }
+  }
+
+  try {
+    const files = await getFolderListing(customDesignFolderHandle);
+    const bases = new Set<string>();
+    for (const file of files) {
+      const dotIdx = file.name.lastIndexOf('.');
+      const baseName = dotIdx > 0 ? file.name.substring(0, dotIdx) : file.name;
+      bases.add(baseName.toLowerCase());
+    }
+    return names.some(name => bases.has(name.toLowerCase()));
+  } catch (error) {
+    console.error(`❌ Error checking custom design folder for ${id}:`, error);
+    return false;
+  }
+}

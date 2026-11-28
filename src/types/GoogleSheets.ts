@@ -26,6 +26,7 @@ export interface AppSettings {
   packing_instructions_last_sync: string | null;
   packing_instructions_sync_status: string | null;
   packing_instructions_error_message: string | null;
+  custom_design_keywords: string | null;
   created_at: string;
   updated_at: string;
 }

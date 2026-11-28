@@ -40,6 +40,10 @@ export const VoiceSettingsComponent: React.FC<VoiceSettingsProps> = ({
     setSettings(prev => ({ ...prev, beepEnabled: !prev.beepEnabled }));
   };
 
+  const handleAlertToggle = (setting: 'chocolateAlertEnabled' | 'mergedOrderAlertEnabled' | 'multiItemAlertEnabled') => {
+    setSettings(prev => ({ ...prev, [setting]: !prev[setting] }));
+  };
+
   const handleSave = () => {
     onSaveSettings(settings);
   };
@@ -130,6 +134,66 @@ export const VoiceSettingsComponent: React.FC<VoiceSettingsProps> = ({
           <span
             className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
               settings.beepEnabled ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between p-4 bg-amber-50 rounded-lg">
+        <div>
+          <h4 className="font-medium text-gray-800">Chocolate Included Alert</h4>
+          <p className="text-sm text-gray-600">Announce when any item SKU contains -Y</p>
+        </div>
+        <button
+          onClick={() => handleAlertToggle('chocolateAlertEnabled')}
+          aria-pressed={settings.chocolateAlertEnabled}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+            settings.chocolateAlertEnabled ? 'bg-amber-600' : 'bg-gray-300'
+          }`}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+              settings.chocolateAlertEnabled ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
+        <div>
+          <h4 className="font-medium text-gray-800">Merged Order Alert</h4>
+          <p className="text-sm text-gray-600">Announce when the order combines multiple order numbers</p>
+        </div>
+        <button
+          onClick={() => handleAlertToggle('mergedOrderAlertEnabled')}
+          aria-pressed={settings.mergedOrderAlertEnabled}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+            settings.mergedOrderAlertEnabled ? 'bg-blue-600' : 'bg-gray-300'
+          }`}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+              settings.mergedOrderAlertEnabled ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between p-4 bg-green-50 rounded-lg">
+        <div>
+          <h4 className="font-medium text-gray-800">Multi Item Order Alert</h4>
+          <p className="text-sm text-gray-600">Announce when an order contains more than one item</p>
+        </div>
+        <button
+          onClick={() => handleAlertToggle('multiItemAlertEnabled')}
+          aria-pressed={settings.multiItemAlertEnabled}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+            settings.multiItemAlertEnabled ? 'bg-green-600' : 'bg-gray-300'
+          }`}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+              settings.multiItemAlertEnabled ? 'translate-x-6' : 'translate-x-1'
             }`}
           />
         </button>
@@ -255,6 +319,9 @@ export const VoiceSettingsComponent: React.FC<VoiceSettingsProps> = ({
             </>
           )}
           <p><strong>Pick Extra Beep:</strong> {settings.beepEnabled ? 'Enabled' : 'Disabled'}</p>
+          <p><strong>Chocolate Included:</strong> {settings.chocolateAlertEnabled ? 'Enabled' : 'Disabled'}</p>
+          <p><strong>Merged Order:</strong> {settings.mergedOrderAlertEnabled ? 'Enabled' : 'Disabled'}</p>
+          <p><strong>Multi Item Order:</strong> {settings.multiItemAlertEnabled ? 'Enabled' : 'Disabled'}</p>
         </div>
       </div>
     </div>

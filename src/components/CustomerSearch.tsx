@@ -79,7 +79,7 @@ export const CustomerSearch: React.FC<CustomerSearchProps> = ({
   };
 
   const extractOrderNumberFromShippingBarcode = (barcodeData: string): string => {
-    const orderNumberMatch = barcodeData.match(/P2G[^|]*\|\|([^+|]+)\+{4}/i);
+    const orderNumberMatch = barcodeData.match(/P2G[^|~]*(?:\|\||~~)([^+|~]+)\+{4}/i);
     return orderNumberMatch?.[1].trim() || '';
   };
 
