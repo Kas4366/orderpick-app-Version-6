@@ -74,6 +74,10 @@ export const OrderDisplay: React.FC<OrderDisplayProps> = ({
   const [customDesignImages, setCustomDesignImages] = useState<CustomDesignFile[]>([]);
   const [customDesignLoading, setCustomDesignLoading] = useState(false);
   const speakTimeoutRef = useRef<number | null>(null);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const startedRef = useRef(false);
+  const retryTimeoutRef = useRef<number | null>(null);
+  const retryCountRef = useRef(0);
   const checkboxRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   
@@ -240,6 +244,28 @@ export const OrderDisplay: React.FC<OrderDisplayProps> = ({
     }
   }, [nextSkuNeeds, voiceSettings.beepEnabled, hasPlayedBeep]);
 
+  // Cancel any pending announcement timers
+  const clearSpeakTimers = () => {
+    if (speakTimeoutRef.current) {
+      window.clearTimeout(speakTimeoutRef.current);
+      speakTimeoutRef.current = null;
+    }
+    if (retryTimeoutRef.current) {
+      window.clearTimeout(retryTimeoutRef.current);
+      retryTimeoutRef.current = null;
+    }
+  };
+
+  // Wake the speech engine from the "paused" state some browsers enter silently,
+  // which causes announcements to be swallowed
+  const ensureSpeechNotPaused = () => {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    if (synth.paused) {
+      synth.resume();
+    }
+  };
+
   // Automatically read out the order details based on voice settings
   useEffect(() => {
     if (order && !isCompleted && voiceSettings.enabled) {
@@ -247,9 +273,7 @@ export const OrderDisplay: React.FC<OrderDisplayProps> = ({
     }
     
     return () => {
-      if (speakTimeoutRef.current) {
-        window.clearTimeout(speakTimeoutRef.current);
-      }
+      clearSpeakTimers();
       window.speechSynthesis?.cancel();
     };
   }, [order, voiceSettings]);
@@ -258,6 +282,7 @@ export const OrderDisplay: React.FC<OrderDisplayProps> = ({
     if (!window.speechSynthesis || !voiceSettings.enabled) return;
     
     window.speechSynthesis.cancel();
+    clearSpeakTimers();
     
     // Build text to speak based on selected fields
     const textParts: string[] = [];
@@ -294,14 +319,54 @@ export const OrderDisplay: React.FC<OrderDisplayProps> = ({
     const textToSpeak = textParts.join('. ');
     const utterance = new SpeechSynthesisUtterance(textToSpeak);
     utterance.rate = voiceSettings.speed;
-    utterance.onstart = () => setIsSpeaking(true);
+    // Keep the utterance referenced for its lifetime: Chrome can garbage-collect
+    // queued utterances and silently drop them otherwise
+    utteranceRef.current = utterance;
+    startedRef.current = false;
+    retryCountRef.current = 0;
+    utterance.onstart = () => {
+      startedRef.current = true;
+      setIsSpeaking(true);
+    };
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
     
     // Add a slight delay before speaking
     speakTimeoutRef.current = window.setTimeout(() => {
-      window.speechSynthesis.speak(utterance);
+      speakWithRetry(utterance, textToSpeak);
     }, 500);
+  };
+
+  const speakWithRetry = (utterance: SpeechSynthesisUtterance, text: string) => {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+
+    ensureSpeechNotPaused();
+    synth.speak(utterance);
+
+    // If the engine never started the utterance, retry up to twice
+    if (retryTimeoutRef.current) {
+      window.clearTimeout(retryTimeoutRef.current);
+    }
+    retryTimeoutRef.current = window.setTimeout(() => {
+      if (!startedRef.current && retryCountRef.current < 2) {
+        retryCountRef.current++;
+        console.warn('🔊 Speech did not start, retrying announcement');
+        synth.cancel();
+        ensureSpeechNotPaused();
+        synth.speak(utterance);
+        // Check again after this retry
+        retryTimeoutRef.current = window.setTimeout(() => {
+          if (!startedRef.current && retryCountRef.current < 2) {
+            retryCountRef.current++;
+            console.warn('🔊 Speech still did not start, final retry');
+            synth.cancel();
+            ensureSpeechNotPaused();
+            synth.speak(utterance);
+          }
+        }, 1000);
+      }
+    }, 1000);
   };
 
   const playBeepSound = () => {
